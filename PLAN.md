@@ -1,26 +1,31 @@
 # Plan
 
-> DRAFT written with Claude. Rewrite in your own words before submitting.
-
 ## What I'm building
 A discussion page where people post comments and reply to any comment at any depth.
 Moderators review comments that were flagged by an AI check or reported by users and
 approve or remove them. Everyone looking at the discussion sees changes live.
 A "viewing as" switch replaces login.
 
-## Approach
-- **Backend:** FastAPI + SQLite. One `comments` table with a `parent_id` (any depth).
-  Replies are loaded per parent with cursor paging, oldest first.
-- **Frontend:** React (Vite). A thread view and a moderation view.
-- **Live updates:** SSE. Every change is stored as a numbered event, so a viewer who
-  reconnects asks for "everything after event N".
-- **Rate limit:** 5 comments per minute per browser id; over the limit gets a
-  "try again in N seconds" answer.
-- **AI check:** new comments are saved as pending, checked (3s timeout), then published or
-  hidden. If the check is slow or down the comment goes live and is re-checked in the
-  background.
-- **Moderation:** AI flags and user reports share one queue. Approve or remove.
-  A removed comment becomes "[deleted]" and its replies stay.
+## Tools & Approach
+- **Backend:** Python (FastAPI, SQLAlchemy, SQLite) — I'm comfortable with Python from previous projects, and FastAPI keeps the routes and services clean.
+- **Frontend:** React (Vite) — also familiar from earlier work, split into small components for the thread view, reply box, and moderation queue.
+- **Live updates:** Server-Sent Events (SSE). Every change is saved as a numbered event in the database, so a viewer who disconnects and reconnects just asks for "everything after event N" (`Last-Event-ID`).
+- **Rate limit:** Up to 5 comments in a rolling 60 seconds per browser ID; over the limit returns HTTP 429 with a "try again in N seconds" message.
+- **AI check:** New comments are saved as pending and checked (3s timeout) before being published or hidden. If the AI is slow or down, the comment goes live as unchecked and is re-checked in the background. Uses an OpenAI-compatible API when `AI_API_KEY` is set, with an offline keyword checker as a backup.
+- **Moderation:** AI flags and user reports share one queue with Approve and Remove actions. A removed comment becomes a `[deleted]` placeholder (with text and author blanked) so its replies stay in place.
+- **Demo starter data:** When the server starts with an empty database, it seeds a few example comments (a normal comment with a reply, a removed comment with a reply, and a flagged comment in the queue) so the site is never blank after a restart.
+
+  
+##Day1
+Started building the basic model along with taking the intial decisions to a few important question. 
+The decisions made are given and explained in decisions.md . 
+
+## Day 1 Focus
+1. **Comment data model & nested replies:** Store everything in one `comments` table with a `parent_id` so replies can nest to any depth.
+2. **Loading replies in pages:** Load oldest first using cursor paging (`id > after`, grabbing `limit + 1` rows to know if there's a next page) instead of offset paging, so new comments don't shift positions.
+3. **Removing a comment with replies:** Replace the removed comment with a `[deleted]` placeholder (and blank the author/text) so replies stay in place and the conversation stays readable.
+4. **Rate limiting:** Allow up to 5 comments in a rolling 60 seconds per browser ID. Past that, return HTTP 429 with a `Retry-After` header and a "try again in N seconds" message.
+5. **Demo starter data:** Seed a few example comments automatically on startup when the database is empty (a normal comment with a reply, a deleted comment with a reply, and a flagged comment waiting in the queue) so the site is never blank on a fresh restart.
 
 ## Deliberately left out
 Real login (the role switch is not security), visual polish, running on more than one
