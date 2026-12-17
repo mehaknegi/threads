@@ -5,7 +5,7 @@
 **Why:** deleting a whole subtree would throw away other people's replies for one person's
 mistake, and orphaning replies would leave them with no context. A placeholder keeps the
 conversation readable.
-**Cost:** the row stays in the database. The server blanks the text and author name, so the
+**Cost:** the row stays in the database. The server blanks the text, so the
 original text never reaches other viewers.
 
 ## 2. Rate limiting
