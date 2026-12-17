@@ -51,7 +51,7 @@ export function reducer(state, a) {
     case "removed": {
       const c = state.items[a.id];
       if (!c) return state;
-      return { ...state, items: { ...state.items, [a.id]: { ...c, text: "[deleted]", author_name: "[deleted]", status: "removed" } } };
+      return { ...state, items: { ...state.items, [a.id]: { ...c, text: "[deleted]", status: "removed" } } };
     }
 
     case "hidden": {
