@@ -34,7 +34,7 @@ export default function CommentNode({ id, depth = 0 }) {
           <span className="time">{when(c.created_at)}</span>
         </div>
         <p className="body">{c.text}</p>
-        {removed && <p className="note">This comment was removed by a moderator. Replies are kept.</p>}
+        {removed && <p className="note">This comment was removed by a moderator.</p>}
         <div className="actions">
           {canInteract && <button className="link" onClick={() => setReplying((v) => !v)}>Reply</button>}
           {canInteract && !c.is_own && (
