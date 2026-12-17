@@ -40,3 +40,5 @@ multiple separate threads (the whole site is one discussion).
 ## Order of work
 Data model and paging, rate limiter, moderation and AI check, live updates, frontend,
 tests, written decisions.
+
+- **No real security on the Moderator role:** Because there is no login system, the "Viewing as" switch lets anyone act as a moderator and approve or remove comments (and anyone could also send `X-Role: moderator` directly to the backend). For this demo it's fine because the brief didn't ask for authentication, but in a real app moderator access would need proper login and role checks on the server.
