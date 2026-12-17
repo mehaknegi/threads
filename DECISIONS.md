@@ -1,8 +1,5 @@
 # Decisions
 
-> DRAFT written with Claude from the choices Mehak made. Rewrite each section in your own
-> voice and only keep what you can explain out loud.
-
 ## 1. A removed comment with replies
 **Choice:** the comment becomes a "[deleted]" placeholder; its replies stay in place.
 **Why:** deleting a whole subtree would throw away other people's replies for one person's
