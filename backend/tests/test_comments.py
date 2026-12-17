@@ -48,7 +48,7 @@ def test_removed_comment_is_placeholder_and_replies_stay(client, checker):
     post(client, "a reply", top, headers=BOB)
     set_status(top, Status.REMOVED)
     shown = listing(client, BOB)["items"][0]
-    assert shown["text"] == "[deleted]" and shown["author_name"] == "[deleted]"
+    assert shown["text"] == "[deleted]" and shown["author_name"] == "Anonymous"
     assert "secret" not in str(shown)
     assert listing(client, BOB, parent_id=top)["items"][0]["text"] == "a reply"
     assert post(client, "reply to removed", top).status_code == 409
