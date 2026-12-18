@@ -16,8 +16,11 @@ Backend: Python (FastAPI, SQLAlchemy, SQLite). Frontend: React (Vite).
 > reset whenever the server restarts; the starter comments below are re-created automatically.
 
 ## Try it in two minutes
- 
+
+<mark>Each browser is one person, because the id is stored in the browser. To act as two people, use two browser profiles, or a normal window plus a private window, or two different browsers. Two tabs in the same browser are the same person.</mark>
+
 The site opens with starter comments, so you don't need to type anything first:
+
  
 - **A normal comment and a reply** (Aarav and Priya). Replies nest at any depth, and long
   reply lists load a page at a time.
@@ -29,12 +32,12 @@ The site opens with starter comments, so you don't need to type anything first:
   **Approve** or **Remove** it.
 Things to try:
  
-1. **Live updates:** open the site in two windows, post in one and watch it appear in the other
-   without refreshing. Approving or removing a comment in the Moderator window updates the
-   other window too.
+1. **Live updates:** open the site in two browsers, post in one and watch it appear in the other
+   without refreshing. Approving or removing a comment in the Moderator browser updates the
+   other browser too.
 2. **Report button tip:** the site has no login, so each browser gets a random id, and you
-   cannot report your own comments. **Open a second window or an incognito tab** to see the
-   **Report** button on comments written from your first window. A reported comment stays
+   cannot report your own comments. **Open a second browser** to see the
+   **Report** button on comments written from your first browser. A reported comment stays
    visible and appears in the Moderation tab.
 3. **AI check:** post an abusive or spammy comment (for example a threat or an insult). It is
    hidden from other people and shows up in the Moderation tab. You will see it marked
@@ -85,6 +88,8 @@ Frontend: `VITE_API_URL` is the backend address (leave empty locally). It is rea
 site is built, so changing it needs a redeploy.
 
 ## Assumptions
+
+-Identity is per browser, and that the Moderator setting is also saved per browser.
 - One discussion for the whole site. No login: a random id per browser plus the role switch.
 - You can only reply to visible comments (not hidden or removed ones).
 - Moderators see hidden comments in the thread, marked; authors see their own as "under review".
