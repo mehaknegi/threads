@@ -65,12 +65,19 @@ Open the page in two or three windows. Set one to "Moderator" with the *Viewing 
 **Tests:** `cd backend && python -m pytest`
 
 ## The AI check
-- With `AI_API_KEY` set (see `backend/.env.example`) it calls any OpenAI-compatible chat API
-  (default: Hugging Face router, Kimi-K2).
-- Without a key it uses an **offline keyword checker** so the project runs anywhere.
-  Spammy words ("free money", "click here", two links) and insults get flagged.
-  Magic words to demo failure paths: put `[slow]` in a comment (times out after 3s, goes live
-  unchecked) or `[fail]` (provider error).
+- **With an API key, the real AI check is on.** Set the variables as environment variables
+  before starting the server (the app does not read `.env` files). It works with any
+  OpenAI-compatible chat API; the deployed demo uses a Google Gemini model.
+  ```bash
+  export AI_API_KEY=your_key
+  export AI_API_BASE=https://generativelanguage.googleapis.com/v1beta/openai
+  export AI_MODEL=gemini-3.5-flash-lite
+  ```
+- **Without a key** it falls back to an **offline keyword checker** so the project runs anywhere.
+  It only knows a short list of spammy phrases (like "free money", "click here", two links) and
+  insults, so it misses a lot. Treat it as a backup only.
+  Magic words to demo failure paths with the offline checker: `[slow]` (times out after 3s,
+  goes live unchecked) or `[fail]` (provider error).
 
 ## Configuration
  
