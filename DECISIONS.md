@@ -1,66 +1,38 @@
 # Decisions
 
-## 1. A removed comment with replies
-**Choice:** the comment becomes a "[deleted]" placeholder; its replies stay in place.
-**Why:** deleting a whole subtree would throw away other people's replies for one person's
-mistake, and orphaning replies would leave them with no context. A placeholder keeps the
-conversation readable.
-**Cost:** the row stays in the database. The server blanks the text, so the
-original text never reaches other viewers.
+## 1. Keeping replies when a comment is removed (and keeping the author's name)
+When a comment gets removed, I had two options: delete the whole thread under it (which throws away other people's replies and context) or leave a placeholder. I chose to leave a `[deleted]` placeholder so the replies stay in place and the rest of the conversation still makes sense.
 
-## 2. Rate limiting
-**Choice:** at most 5 comments in any rolling 60 seconds per browser id. Past that: HTTP 429,
-a `Retry-After` header and "you're posting too fast, try again in N seconds". No lock-out.
-**Why:** a minimum gap between posts (say one per 10s) would slow down real people typing a
-few quick replies. A rolling window allows short bursts but stops floods.
-**Cost / limits:** there is no login, so "a person" is a random id kept in the browser. Clearing
-it gives a fresh allowance, so this stops casual spam but not a determined attacker. The
-counters are in memory: they reset on restart and don't work across several servers (that would
-need Redis or similar).
+At first, the removal logic blanked both the comment text and the author's name. While testing, I realized I wanted to keep the author's name visible so you can still tell who was in the conversation, so I updated backend serialization, frontend live updates, and backend tests to keep `author_name` and only replace `text` with `[deleted]` on the server. That way, the removed text never reaches other viewers even if someone inspects the API response.
 
-## 3. Live updates and reconnecting
-**Choice:** Server-Sent Events. Every change (new comment, hidden, removed, queue changed) is
-written to an `events` table with an id that only goes up, in the same transaction as the change.
-**Why SSE:** the server pushes and the browser rarely needs to send anything back over the same
-channel, so WebSockets would be more than needed. The browser reconnects by itself.
-**Reconnecting:** the browser sends the last event id it saw (`Last-Event-ID`); the server
-replays everything after it, in order. The table is the source of truth; the in-memory
-notifier is only a nudge to "go look". On first load the client reads the latest event id
-*before* loading the thread and opens the stream from it, so nothing falls into the gap.
-If a client's id is newer than anything in the table (for example the database was reset), the
-server sends `reset` and the client reloads.
-**Cost:** events are never deleted here (a real system would prune old ones and force a reload
-for very old clients). One server process only.
+## 2. Preventing spam (rate limiting)
+I wanted to stop someone from flooding the thread, without making normal conversation annoying. My first thought was a strict gap between posts (like 1 comment every 10 seconds), but that slows down real people sending a few quick replies.
 
-## 4. The AI check
-**Choice:** new comments are saved as *pending* and checked before anyone sees them. If the
-check flags a comment it is **hidden** and goes to the moderation queue.
-**Why hidden:** a flagged comment is not shown to the public while it waits. A wrong flag costs
-a short delay; a missed abusive comment is visible to everyone. The author still sees their
-comment marked "under review", so it doesn't look like a bug.
-**User reports do not hide anything.** A single report could otherwise silence any comment.
-Reported comments stay visible and wait in the same queue.
-**What counts as a flag:** the model is asked for strict JSON (`flag`, `reason`) and told to flag only
-when fairly sure, so strong opinions are fine. The comment text is passed as data, not instructions.
-**If the check is slow or fails: fail open.** After a 3 second timeout the comment goes live,
-marked `unchecked`, and a background job re-checks it (3 attempts, growing delays). If a retry flags
-it, it disappears from everyone's screen live and joins the queue. If every retry fails it goes to
-the queue as "AI check unavailable" so a person looks at it.
-**Why fail open:** one provider outage shouldn't stop the whole site from working.
-**Cost:** during an outage an abusive comment can be visible until a moderator or retry catches it.
-A moderator's approval always wins over a late AI retry.
+Instead, I used a rolling window: up to **5 comments in 60 seconds** per browser ID. Going over returns HTTP `429` with a `Retry-After` header and tells the user how many seconds to wait—a temporary pause with a warning rather than a permanent block.
+
+**Trade-off:** Because there's no login, a user is just a random ID in the browser (clearing it resets the limit), and the counters live in memory so they reset on server restart and wouldn't work across multiple servers.
+
+## 3. Live updates and reconnecting (SSE)
+I needed the page to update live when comments are posted, hidden, or removed without users having to refresh. I chose **Server-Sent Events (SSE)** over WebSockets because the server pushes updates and the browser rarely needs to send anything back over the same channel—plus browsers reconnect automatically.
+
+Every change (new comment, hidden, removed, queue change) is saved to an `events` table with an auto-incrementing ID in the same transaction as the change itself. When a viewer reconnects, the browser sends `Last-Event-ID` and the server replays anything missed in order. If the server sees an ID newer than what's in the database (for example after a reset), it sends a `reset` event so the client reloads.
+
+## 4. AI moderation check and user reports
+AI-flagged comments and user-reported comments land in the same moderation queue where a moderator can approve (keep) or remove them.
+
+- **AI flags hide the comment immediately** while it waits for review, so abusive content isn't shown to everyone. The author still sees their own comment marked "under review" so it doesn't look broken.
+- **User reports do not hide the comment.** Otherwise, a single report could silence anyone's post; it stays visible while waiting in the same queue.
+- **If the AI check is slow or fails (fail open):** After a 3-second timeout, the comment goes live as `unchecked` and a background job retries it (3 attempts). If a retry flags it, it gets hidden live and added to the queue. If every retry fails, it goes to the queue as "AI check unavailable" for a human to review. That way an API outage doesn't freeze the whole site. A moderator's manual decision always wins over a late AI retry.
+
+**Switching AI providers during testing:** When I tested spam phrases like *"free lottery"* and *"wanna win free gift"*, they didn't get flagged at first. I hit a **402 error** because my Hugging Face API key ran out of credits. I switched to **Gemini** (using a lighter model list, though I also saw occasional **503** spikes in demand), and kept an offline keyword checker as a backup when `AI_API_KEY` isn't set.
 
 ## 5. Comment order and paging
-**Choice:** oldest first, cursor paging per parent (`id > after`, `limit + 1` rows to detect a
-next page).
-**Why oldest first:** someone joining a conversation needs the earlier context first.
-**Why cursor, not offset:** the thread is live. With offsets, a new comment shifts every later
-position, so the next page repeats or skips comments. A cursor is anchored to a comment id and is
-also faster on large tables.
+Comments load **oldest first** so anyone reading has the earlier context before the replies. I used **cursor paging** (`id > after`, grabbing `limit + 1` rows to detect a next page) instead of offset paging because in a live thread, new comments shift offset positions and cause duplicates or skipped replies.
 
 ## Known limitations
-- If a comment goes live unchecked and is later hidden by a retry, its replies are unreachable by
-  other viewers until a moderator decides (they hang under a comment others can't see).
-- Anyone can send `X-Role: moderator`. The role switch is for demonstrating behaviour, not security.
-- The rate limiter counts attempts that later fail with 404/409.
-- Everything is one discussion; no separate threads.
+- **No real security on the Moderator role:** Because the brief didn't ask for login/authentication and because of time limits, anyone can use the "Viewing as" switch to act as a moderator (or send `X-Role: moderator` directly to the backend). A real app would need proper login and server-side role checks.
+- **Identity is just a browser name/ID:** There's no account system, so users identify themselves by name per browser.
+- **Data resets on Render's free tier:** The deployed backend uses SQLite on Render's free tier, so comments wipe whenever the server sleeps, restarts, or redeploys (starter seed data repopulates the database so it never opens blank).
+- If an `unchecked` comment goes live during an AI outage and is later hidden by a retry, replies posted under it become unreachable to other viewers until a moderator decides.
+- The rate limiter counts attempts that later fail with `404` or `409`.
+- Everything lives in one single discussion—there are no separate threads.
