@@ -35,9 +35,9 @@ SYSTEM_PROMPT = (
 
 class LLMChecker:
     def __init__(self):
-        self.base = os.getenv("AI_API_BASE", "https://router.huggingface.co/v1").rstrip("/")
+        self.base = os.getenv("AI_API_BASE", "https://generativelanguage.googleapis.com/v1beta/openai").rstrip("/")
         self.key = os.environ["AI_API_KEY"]
-        self.model = os.getenv("AI_MODEL", "moonshotai/Kimi-K2-Instruct")
+        self.model = os.getenv("AI_MODEL", "gemini-3.5-flash-lite")
 
     def check(self, text: str, timeout: float) -> CheckResult:
         try:
