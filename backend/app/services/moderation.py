@@ -1,5 +1,6 @@
 """Everything after a comment is saved: AI check, reports, the review queue."""
 import time
+from datetime import timezone
 
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
@@ -137,7 +138,7 @@ def get_queue(db: Session) -> QueueOut:
         items.append(QueueItem(
             id=c.id, parent_id=c.parent_id, author_name=c.author_name, text=c.text,
             status=c.status, check_status=c.check_status,
-            created_at=c.created_at, reasons=reasons))
+            created_at=c.created_at.replace(tzinfo=timezone.utc), reasons=reasons))
     unchecked = db.scalar(select(func.count()).select_from(Comment).where(
         Comment.check_status == CheckStatus.UNCHECKED, Comment.status == Status.VISIBLE)) or 0
     return QueueOut(items=items, unchecked_count=unchecked)
