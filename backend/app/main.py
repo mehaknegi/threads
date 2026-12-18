@@ -1,5 +1,9 @@
 import os
 
+from contextlib import asynccontextmanager
+from . import database
+from .seed import seed_demo_data
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -8,7 +12,16 @@ from .routes import comments, events, moderation
 
 Base.metadata.create_all(engine)  # fine for a take-home; real projects use migrations
 
-app = FastAPI(title="Discussion Threads")
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Starter comments, only when the database is empty (see seed.py)
+    if os.getenv("SEED_DEMO", "true").lower() != "false":
+        with database.SessionLocal() as db:
+            seed_demo_data(db)
+    yield
+
+
+app = FastAPI(title="Discussion Threads", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:5173").split(","),
